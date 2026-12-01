@@ -1,0 +1,53 @@
+
+name: Send Old APK to Telegram
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  send-old-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download APK v1.0.0
+        run: |
+          curl -fL \
+            "https://github.com/vivilestari86/trash-detect-app/releases/download/v1.0.0/TrashDetectApp-v1.0.0.apk" \
+            -o TrashDetectApp-v1.0.0.apk
+
+      - name: Get Version 1.0.0 Information
+        id: info
+        run: |
+          git fetch --tags
+          echo "commit=$(git rev-parse v1.0.0)" >> "$GITHUB_OUTPUT"
+          echo "message=$(git log -1 --format=%s v1.0.0)" >> "$GITHUB_OUTPUT"
+          echo "date=$(git show -s --format=%cI v1.0.0)" >> "$GITHUB_OUTPUT"
+
+      - name: Send APK to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          COMMIT: ${{ steps.info.outputs.commit }}
+          MESSAGE: ${{ steps.info.outputs.message }}
+          DATE: ${{ steps.info.outputs.date }}
+        run: |
+          CAPTION="Build APK Berhasil!
+          Repository: $GITHUB_REPOSITORY
+          Commit: $COMMIT
+          Message: $MESSAGE
+          Date: $DATE
+          Version: 1.0.0+1"
+
+          curl --silent --show-error --fail \
+            -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            -F "chat_id=${TELEGRAM_CHAT_ID}" \
+            -F "document=@TrashDetectApp-v1.0.0.apk" \
+            -F "caption=${CAPTION}"

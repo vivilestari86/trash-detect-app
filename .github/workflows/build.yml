@@ -67,3 +67,35 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+    
+      # Mengirim APK dan informasi build ke Telegram
+      - name: Send APK to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          VERSION=$(sed -n 's/^version: *//p' pubspec.yaml | tr -d '\r')
+          DATE=$(date -u '+%Y-%m-%d %H:%M:%S UTC')
+          MESSAGE=$(git log -1 --pretty=%s)
+
+          if [ -n "$COMMIT_MESSAGE" ]; then
+            MESSAGE="$COMMIT_MESSAGE"
+          fi
+
+          CAPTION="Build APK Berhasil!
+          Repository: $REPOSITORY
+          Commit: $COMMIT
+          Message: $MESSAGE
+          Date: $DATE
+          Version: $VERSION"
+
+          curl --silent --show-error --fail \
+            -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            -F "chat_id=${TELEGRAM_CHAT_ID}" \
+            -F "document=@build/app/outputs/flutter-apk/app-release.apk" \
+            -F "caption=${CAPTION}"
+
