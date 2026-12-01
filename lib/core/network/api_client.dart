@@ -24,6 +24,8 @@ class ApiClient {
   }) async {
     final headers = <String, String>{};
 
+    headers['ngrok-skip-browser-warning'] = 'true';
+
     if (json) {
       headers['Content-Type'] = 'application/json';
     }
